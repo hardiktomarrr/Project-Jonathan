@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import math
 import random
+import sys
 from dataclasses import dataclass
 
 from PySide6.QtCore import QEasingCurve, QPointF, QRect, QRectF, Qt, QVariantAnimation, Signal
@@ -71,6 +72,26 @@ def draw_fallback_mjolnir(painter: QPainter, size: float) -> None:
     painter.restore()
 
 
+def configure_overlay_widget(widget: QWidget) -> None:
+    """Apply click-through, always-on-top, non-activating overlay flags and attributes."""
+    flags = (
+        Qt.WindowType.FramelessWindowHint
+        | Qt.WindowType.WindowStaysOnTopHint
+        | Qt.WindowType.Tool
+        | Qt.WindowType.WindowTransparentForInput
+        | Qt.WindowType.WindowDoesNotAcceptFocus
+    )
+    if sys.platform.startswith("linux"):
+        flags |= Qt.WindowType.BypassWindowManagerHint
+    widget.setWindowFlags(flags)
+    widget.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+    widget.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
+    widget.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+    widget.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
+    widget.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+    widget.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+
+
 class MjolnirOverlay(QWidget):
     """Frameless, transparent, click-through overlay animating a cursor-targeted strike."""
 
@@ -96,22 +117,7 @@ class MjolnirOverlay(QWidget):
         self._cursor_lightning = cursor_lightning
         self._progress = 0.0
 
-        flags = (
-            Qt.WindowType.FramelessWindowHint
-            | Qt.WindowType.WindowStaysOnTopHint
-            | Qt.WindowType.Tool
-            | Qt.WindowType.WindowTransparentForInput
-            | Qt.WindowType.WindowDoesNotAcceptFocus
-            | Qt.WindowType.BypassWindowManagerHint
-        )
-        self.setWindowFlags(flags)
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
-        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-
+        configure_overlay_widget(self)
         self.setGeometry(screen_geometry)
 
         local_bounds = ScreenBounds(0, 0, screen_geometry.width(), screen_geometry.height())

@@ -185,7 +185,25 @@ class SettingsManager:
 
 
 def set_launch_on_login(enabled: bool) -> bool:
-    """Best-effort XDG autostart registration on Linux."""
+    """Best-effort launch-on-login registration for Linux (XDG) and Windows (HKCU Run)."""
+    if sys.platform == "win32":
+        import winreg
+
+        run_key = r"Software\Microsoft\Windows\CurrentVersion\Run"
+        value_name = "ProjectJonathan"
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, run_key, 0, winreg.KEY_SET_VALUE) as key:
+            if not enabled:
+                try:
+                    winreg.DeleteValue(key, value_name)
+                except FileNotFoundError:
+                    pass
+                return True
+            exe = Path(sys.executable)
+            pythonw = exe.with_name("pythonw.exe")
+            runner = pythonw if pythonw.is_file() else exe
+            winreg.SetValueEx(key, value_name, 0, winreg.REG_SZ, f'"{runner}" -m jonathan.app')
+        return True
+
     if not sys.platform.startswith("linux"):
         return False
     autostart_dir = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "autostart"

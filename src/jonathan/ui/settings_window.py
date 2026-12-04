@@ -107,7 +107,7 @@ class SettingsWindow(QDialog):
         self._random_rotation_cb = QCheckBox("Random hammer rotation")
         self._lightning_cb = QCheckBox("Lightning animation and sparks")
         self._reduced_motion_cb = QCheckBox("Reduced motion (no spin or screen flash)")
-        self._launch_login_cb = QCheckBox("Launch on login (Linux autostart)")
+        self._launch_login_cb = QCheckBox("Launch on login")
 
         anim_form.addRow("Paste target mode:", self._target_mode_combo)
         anim_form.addRow("Target flight duration:", self._duration_spin)

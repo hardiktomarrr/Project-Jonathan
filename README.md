@@ -4,7 +4,8 @@ Desktop utility that plays a sound when you copy and flies Mjölnir across the s
 
 ## Platform Support
 
-- **Linux only (for now):** Tested on Linux X11 (e.g., Linux Mint / Ubuntu). Global paste detection relies on X11 `XRecord`, so Wayland sessions can trigger copy sounds and manual previews but cannot detect global paste shortcuts across windows. Windows support is not implemented yet.
+- **Linux (X11):** Tested on Linux X11 (e.g., Linux Mint / Ubuntu). Global paste detection uses X11 `XRecord`, so Wayland sessions can trigger copy sounds and manual previews but cannot detect global paste shortcuts across windows.
+- **Windows (10/11):** Implemented using the Win32 `WH_KEYBOARD_LL` keyboard hook for paste detection, `GetGUIThreadInfo` for text-cursor mode (with mouse-pointer fallback for apps that don't expose a Win32 caret), and `HKCU\...\Run` for launch-on-login. (Not yet tested on a live Windows machine from this Linux dev environment.)
 
 ## Preloaded Assets (and Customizing Them)
 
@@ -45,7 +46,29 @@ Or run it as a module and open Settings right away:
 .venv/bin/python -m jonathan.app --settings
 ```
 
-Useful flags:
+## How to Run on Windows (PowerShell)
+
+1. Create a virtual environment and install dependencies (Python 3.11+):
+
+```powershell
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\pip install -e .
+```
+
+2. Start the app (use `pythonw` if you don't want a console window):
+
+```powershell
+.venv\Scripts\pythonw -m jonathan.app
+```
+
+Or run with Settings open:
+
+```powershell
+.venv\Scripts\python -m jonathan.app --settings
+```
+
+Useful flags (Linux & Windows):
 
 - `--settings` — open the Settings window on startup
 - `--preview-copy` — trigger a test copy sound on startup
@@ -57,7 +80,7 @@ Useful flags:
 From the tray icon (or `--settings`), you can toggle sounds, volume, flight duration, hammer scale, rotation, curved trajectories, reduced motion, autostart on login, and switch between two paste target modes:
 
 1. **Mouse pointer** — Mjölnir flies to the current mouse pointer location.
-2. **Text cursor** — Mjölnir flies to the active text cursor/caret (via AT-SPI2, falling back to the mouse pointer if an app doesn't expose cursor coordinates) with a small lightning effect at the cursor.
+2. **Text cursor** — Mjölnir flies to the active text cursor/caret (via AT-SPI2 on Linux or Win32 `GetGUIThreadInfo` on Windows, falling back to the mouse pointer if an app doesn't expose cursor coordinates) with a small lightning effect at the cursor.
 
 ## Running Tests
 

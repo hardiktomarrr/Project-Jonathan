@@ -228,3 +228,37 @@ def test_extract_caret_location_handles_extents_eol_and_empty_box() -> None:
     tracker._get_active_window_pid = lambda: None  # type: ignore[method-assign]
     now[0] += tracker.STALE_SECONDS + 1.0
     assert tracker.get_caret_point() is None
+
+
+def test_windows_paste_shortcut_and_dpi_mapping(monkeypatch) -> None:
+    from jonathan.events.caret_tracker import map_physical_point_to_logical
+    from jonathan.events.factory import create_event_monitor
+    from jonathan.events.windows import (
+        VK_INSERT,
+        VK_V,
+        WindowsPasteEventMonitor,
+        is_windows_paste_shortcut,
+    )
+
+    assert is_windows_paste_shortcut(VK_V, ctrl=True, shift=False) == "ctrl+v"
+    assert is_windows_paste_shortcut(VK_V, ctrl=True, shift=True) == "ctrl+shift+v"
+    assert is_windows_paste_shortcut(VK_INSERT, ctrl=False, shift=True) == "shift+insert"
+    assert is_windows_paste_shortcut(VK_V, ctrl=False, shift=False) is None
+    assert is_windows_paste_shortcut(VK_V, ctrl=True, shift=False, alt=True) is None
+    assert is_windows_paste_shortcut(VK_V, ctrl=True, shift=False, win=True) is None
+    assert is_windows_paste_shortcut(VK_INSERT, ctrl=True, shift=False) is None
+
+    # 150% DPI scaling on a secondary monitor: 3840x2160 physical -> 2560x1440 logical
+    mapped = map_physical_point_to_logical(
+        phys_x=1920.0 + 1920.0,
+        phys_y=1080.0,
+        phys_bounds=(1920, 0, 1920 + 3840, 2160),
+        logical_bounds=(1920, 0, 2560, 1440),
+    )
+    assert mapped.x == 1920.0 + 1280.0
+    assert mapped.y == 720.0
+
+    monkeypatch.setattr("sys.platform", "win32")
+    assert detect_session_platform() == "windows"
+    mon = create_event_monitor()
+    assert isinstance(mon, WindowsPasteEventMonitor)

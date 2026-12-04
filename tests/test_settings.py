@@ -52,3 +52,42 @@ def test_settings_manager_round_trip_and_reset(tmp_path: Path) -> None:
     defaults = reloaded.reset()
     assert defaults == Settings()
     assert SettingsManager(path=cfg).settings == Settings()
+
+
+def test_windows_launch_on_login_uses_winreg(tmp_path: Path, monkeypatch) -> None:
+    import sys
+    import types
+    from jonathan.settings import set_launch_on_login
+
+    stored: dict[str, str] = {}
+
+    class FakeKey:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_a):
+            return False
+
+    fake_winreg = types.SimpleNamespace(
+        HKEY_CURRENT_USER=object(),
+        KEY_SET_VALUE=2,
+        REG_SZ=1,
+        OpenKey=lambda *_a: FakeKey(),
+        SetValueEx=lambda _k, name, _r, _t, val: stored.__setitem__(name, val),
+        DeleteValue=lambda _k, name: stored.pop(name) if name in stored else (_ for _ in ()).throw(FileNotFoundError()),
+    )
+
+    fake_python = tmp_path / "python.exe"
+    fake_pythonw = tmp_path / "pythonw.exe"
+    fake_python.write_text("", encoding="utf-8")
+    fake_pythonw.write_text("", encoding="utf-8")
+
+    monkeypatch.setattr("sys.platform", "win32")
+    monkeypatch.setattr("sys.executable", str(fake_python))
+    monkeypatch.setitem(sys.modules, "winreg", fake_winreg)
+
+    assert set_launch_on_login(True) is True
+    assert stored["ProjectJonathan"] == f'"{fake_pythonw}" -m jonathan.app'
+
+    assert set_launch_on_login(False) is True
+    assert "ProjectJonathan" not in stored

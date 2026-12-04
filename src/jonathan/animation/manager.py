@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QWidget
 
 from jonathan.settings import Settings
 
-from .overlay import MjolnirOverlay
+from .overlay import MjolnirOverlay, configure_overlay_widget
 from .paths import Point2D
 from .profiles import FlightProfile, generate_flight_profile
 
@@ -26,21 +26,7 @@ class ChargeCueOverlay(QWidget):
     def __init__(self, center: QPoint) -> None:
         super().__init__(None)
         size = 110
-        flags = (
-            Qt.WindowType.FramelessWindowHint
-            | Qt.WindowType.WindowStaysOnTopHint
-            | Qt.WindowType.Tool
-            | Qt.WindowType.WindowTransparentForInput
-            | Qt.WindowType.WindowDoesNotAcceptFocus
-            | Qt.WindowType.BypassWindowManagerHint
-        )
-        self.setWindowFlags(flags)
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
-        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        configure_overlay_widget(self)
         self.setGeometry(center.x() - size // 2, center.y() - size // 2, size, size)
 
         self._progress = 0.0

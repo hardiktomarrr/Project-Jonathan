@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import sys
 import threading
 import time
 from collections import deque
@@ -217,8 +218,114 @@ def _find_focused_caret(
     return None
 
 
+def map_physical_point_to_logical(
+    phys_x: float,
+    phys_y: float,
+    phys_bounds: tuple[int, int, int, int],
+    logical_bounds: tuple[int, int, int, int],
+) -> Point2D:
+    """Map physical Win32 screen coordinates on a monitor into Qt logical coordinates."""
+    pl, pt, pr, pb = phys_bounds
+    lx, ly, lw, lh = logical_bounds
+    pw = max(1, pr - pl)
+    ph = max(1, pb - pt)
+    return Point2D(
+        x=lx + ((phys_x - pl) / pw) * lw,
+        y=ly + ((phys_y - pt) / ph) * lh,
+    )
+
+
+def _get_windows_caret_point() -> Point2D | None:
+    """Query the foreground Win32 thread's caret position in Qt screen coordinates."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        from PySide6.QtGui import QGuiApplication
+
+        class GUITHREADINFO(ctypes.Structure):
+            _fields_ = [
+                ("cbSize", wintypes.DWORD),
+                ("flags", wintypes.DWORD),
+                ("hwndActive", wintypes.HWND),
+                ("hwndFocus", wintypes.HWND),
+                ("hwndCapture", wintypes.HWND),
+                ("hwndMenuOwner", wintypes.HWND),
+                ("hwndMoveSize", wintypes.HWND),
+                ("hwndCaret", wintypes.HWND),
+                ("rcCaret", wintypes.RECT),
+            ]
+
+        class MONITORINFO(ctypes.Structure):
+            _fields_ = [
+                ("cbSize", wintypes.DWORD),
+                ("rcMonitor", wintypes.RECT),
+                ("rcWork", wintypes.RECT),
+                ("dwFlags", wintypes.DWORD),
+            ]
+
+        user32 = ctypes.windll.user32
+        hwnd_fg = user32.GetForegroundWindow()
+        if not hwnd_fg:
+            return None
+        tid = user32.GetWindowThreadProcessId(hwnd_fg, None)
+        if not tid:
+            return None
+
+        info = GUITHREADINFO()
+        info.cbSize = ctypes.sizeof(GUITHREADINFO)
+        if not user32.GetGUIThreadInfo(tid, ctypes.byref(info)):
+            return None
+        if not info.hwndCaret:
+            return None
+
+        rc = info.rcCaret
+        if rc.left == 0 and rc.top == 0 and rc.right == 0 and rc.bottom == 0:
+            return None
+
+        pt = wintypes.POINT(rc.left, (rc.top + rc.bottom) // 2)
+        if not user32.ClientToScreen(info.hwndCaret, ctypes.byref(pt)):
+            return None
+
+        MONITOR_DEFAULTTONEAREST = 2
+        hmon = user32.MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST)
+        if hmon:
+            mi = MONITORINFO()
+            mi.cbSize = ctypes.sizeof(MONITORINFO)
+            if user32.GetMonitorInfoW(hmon, ctypes.byref(mi)):
+                mon = mi.rcMonitor
+                phys_w = mon.right - mon.left
+                phys_h = mon.bottom - mon.top
+                screens = QGuiApplication.screens()
+                matched = None
+                for scr in screens:
+                    g = scr.geometry()
+                    dpr = scr.devicePixelRatio()
+                    if (
+                        abs(g.width() * dpr - phys_w) <= 6
+                        and abs(g.height() * dpr - phys_h) <= 6
+                    ):
+                        matched = scr
+                        break
+                if matched is None:
+                    matched = QGuiApplication.primaryScreen()
+                if matched is not None:
+                    g = matched.geometry()
+                    return map_physical_point_to_logical(
+                        float(pt.x),
+                        float(pt.y),
+                        (mon.left, mon.top, mon.right, mon.bottom),
+                        (g.x(), g.y(), g.width(), g.height()),
+                    )
+
+        return Point2D(float(pt.x), float(pt.y))
+    except Exception:
+        return None
+
+
 class CaretTracker:
-    """Passively tracks the focused text cursor via AT-SPI2 without blocking paste."""
+    """Passively tracks the focused text cursor (AT-SPI2 on Linux, Win32 on Windows)."""
 
     STALE_SECONDS = 15.0
 
@@ -240,6 +347,8 @@ class CaretTracker:
             self.stop()
 
     def start(self) -> bool:
+        if sys.platform == "win32":
+            return True
         if self._thread is not None and self._thread.is_alive():
             return True
         try:
@@ -314,6 +423,9 @@ class CaretTracker:
 
     def get_caret_point(self) -> Point2D | None:
         """Return the latest valid text cursor point in global screen coordinates."""
+        if sys.platform == "win32":
+            return _get_windows_caret_point()
+
         with self._lock:
             cached = self._last_caret
         if cached is None:

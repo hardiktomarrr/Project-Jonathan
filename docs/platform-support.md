@@ -13,6 +13,8 @@
 - Wayland compositors restrict global keyboard observation across applications for security and privacy.
 - `WaylandPasteEventMonitor` detects Wayland sessions and reports this restriction cleanly rather than faking support. Global paste shortcut detection requires X11 or a future compositor-specific shortcut integration.
 
-## Windows (Planned Phase 6)
+## Windows (10 / 11)
 
-- `WindowsPasteEventMonitor` is stubbed in `src/jonathan/events/windows.py` and ready for a passive `WH_KEYBOARD_LL` implementation.
+- **Paste detection**: `WindowsPasteEventMonitor` in `src/jonathan/events/windows.py` uses a passive Win32 `WH_KEYBOARD_LL` hook on a background thread (always forwarding immediately via `CallNextHookEx` so typing/paste is never delayed).
+- **Text cursor mode**: `CaretTracker` queries `GetGUIThreadInfo` + `ClientToScreen` and maps physical coordinates to Qt logical coordinates; apps that don't expose a Win32 caret (e.g., Chromium/Electron) fall back to the mouse pointer.
+- **Autostart**: `set_launch_on_login` manages `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\ProjectJonathan` using `pythonw.exe` when available.
