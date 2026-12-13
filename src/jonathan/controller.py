@@ -88,6 +88,7 @@ class JonathanController(QObject):
         self.caret_tracker.stop()
         self.event_monitor.stop()
         self.clipboard.stop()
+        self.sound_manager.stop()
         self.animation_manager.stop_all()
         self._started = False
         logger.info("Project Jonathan controller stopped.")
@@ -138,16 +139,16 @@ class JonathanController(QObject):
             return None
         self._last_paste_ts = now
 
+        try:
+            self.sound_manager.play(SoundCategory.PASTE, force=force)
+        except Exception as exc:
+            logger.warning("Paste sound error ignored: %s", exc)
+
         profile: FlightProfile | None = None
         try:
             profile = self.animation_manager.trigger_paste_animation(force=force)
         except Exception as exc:
             logger.warning("Paste animation error ignored: %s", exc)
-
-        try:
-            self.sound_manager.play(SoundCategory.PASTE, force=force)
-        except Exception as exc:
-            logger.warning("Paste sound error ignored: %s", exc)
 
         logger.debug("Paste handled (shortcut=%s)", shortcut)
         self.paste_triggered.emit(profile)
